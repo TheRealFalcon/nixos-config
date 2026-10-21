@@ -67,6 +67,7 @@
     bashInteractive
     cddiscid
     cdparanoia
+    cook-cli
     coreutils
     fd
     findutils
@@ -169,6 +170,7 @@
         8384 # syncthing web GUI
         8443 # incus https
         22000 # syncthing sync
+        9080 # cooklang web UI
       ];
       trustedInterfaces = [ "br0" "incusbr0" ];
     };
@@ -207,6 +209,7 @@
       isNormalUser = true;
       openssh.authorizedKeys.keys = [
         "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDVFCuncf2UzPNMH2qAupg0/8L3pIH6Y86lyfWa6nke/haXITT9xKsjLrau2aAGoyPBpgFah6TIqPIEaHCm8OjYzcpHQLRXbu3mCAK70E23ud8zubBiEZ3GSdvhedrNvxgo9p84UaEIPhDik30HzSiiv2oYrUmnnPFdacMXG8Q99khvSKnC15jylINFDAdzETKidDMV/p0xn5zVydwCxNzChJOb5nXzdTwXZ1YiB1vgRuGeOjZ77SwoTWkqFfDaUT4B7U88pTwOnAvQOIVd9LCQzcMUucAL4QdHK6XXtAciJUrG8I+h4xDt/JmpsQ4WbeYFukQt6pf1cpxSLWPigMhmFAygZZEft+gXkszELpMA6DBqy+VLjJ0/sNZzZvR7UwhG1n9o2OLdwxyw0Shxm0ZeFeFYNeNp6AaficHPEH+wGQuvgHuN35ZEgAw8MGLSoDdDPOxn5Py7gtz5fK4gSN+QtkaNFRIUZULoyBRDxr6SFVqnVvw8CxuCvkKfoygMXQk= james@cow"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM7h+Nhdy92a1fd8yEaqZUBuF/HeHRJBlujusEwApCrn hatch"  # muse
       ];
       extraGroups = [ 
         "incus-admin"
@@ -347,6 +350,30 @@
     openFirewall = true;
   };
 
+  services.mealie = {
+    enable = true;
+    listenAddress = "0.0.0.0";
+    port = 9000;
+    openFirewall = true;
+    settings = {
+      TZ = "America/Chicago";
+    };
+  };
+
+  # The mealie module uses DynamicUser, whose state directory lives under
+  # /var/lib/private -- but this config pins /var/lib/private to 0555
+  # (syncthing, running as james, traverses it for its key file), and
+  # systemd refuses to set up a DynamicUser state directory there
+  # (status 238/STATE_DIRECTORY). Give mealie a static user instead,
+  # the same pattern linkwarden uses.
+  users.users.mealie = {
+    isSystemUser = true;
+    group = "mealie";
+    home = "/var/lib/mealie";
+  };
+  users.groups.mealie = { };
+  systemd.services.mealie.serviceConfig.DynamicUser = lib.mkForce false;
+
   services.openssh = {
     enable = true;
     settings = {
@@ -479,6 +506,17 @@
     
     # systemctl list-units 'podman-*'
     oci-containers.containers = {
+      cooklang = {
+        image = "ghcr.io/cooklang/cookcli:0.23.0";
+        # Run as james (uid 1000): the image's own cookcli user (uid 999)
+        # cannot traverse /home/james (mode 700). The server is read-only,
+        # so it needs no other privileges.
+        user = "1000";
+        ports = [ "9080:9080" ];
+        volumes = [
+          "/home/james/cooklang:/recipes:ro"
+        ];
+      };
       dispatcharr = {
         image = "ghcr.io/dispatcharr/dispatcharr:latest";
         ports = [ "9191:9191" ];
