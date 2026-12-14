@@ -98,7 +98,8 @@
   ];
 
   boot.loader.grub.enable = true;
-  boot.loader.grub.device = "/dev/sdb";
+  boot.loader.grub.device = "/dev/disk/by-id/ata-KINGSTON_SHFS37A240G_50026B7249098C0C";
+  boot.loader.grub.configurationLimit = 20;
   boot.loader.timeout = 2;
   boot.loader.grub.useOSProber = false;
 
