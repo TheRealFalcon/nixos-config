@@ -171,7 +171,7 @@
         8384 # syncthing web GUI
         8443 # incus https
         22000 # syncthing sync
-        9080 # cooklang web UI
+        9080 # falcon-cook web UI
       ];
       trustedInterfaces = [ "br0" "incusbr0" ];
     };
@@ -507,15 +507,16 @@
     
     # systemctl list-units 'podman-*'
     oci-containers.containers = {
-      cooklang = {
-        image = "ghcr.io/cooklang/cookcli:0.23.0";
-        # Run as james (uid 1000): the image's own cookcli user (uid 999)
-        # cannot traverse /home/james (mode 700). The server is read-only,
-        # so it needs no other privileges.
-        user = "1000";
+      falcon-cook = {
+        image = "falcon-cook:latest";
+        # Built on cow and piped in:
+        #   docker build -t falcon-cook:latest ~/c/falcon-cook
+        #   docker save falcon-cook:latest | ssh james@192.168.1.43 docker load
+        #   ssh james@192.168.1.43 'sudo systemctl restart docker-falcon-cook'
+        # RW mount: falcon-cook writes recipe edits back to /recipes.
         ports = [ "9080:9080" ];
         volumes = [
-          "/home/james/cooklang:/recipes:ro"
+          "/home/james/cooklang:/recipes"
         ];
       };
       dispatcharr = {
